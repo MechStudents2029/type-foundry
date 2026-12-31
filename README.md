@@ -1,5 +1,7 @@
 # type-foundry
 
+[![CI](https://github.com/MechStudents2029/type-foundry/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/MechStudents2029/type-foundry/actions/workflows/ci.yml)
+
 Interactive editorial typography and fluid modular scale specimen lab. Choose a scale, preview every step between narrow and wide screens, and copy plain CSS custom properties.
 
 **v0.1.0 · Day 1.** Vite + React + TypeScript (strict) + Vitest. The typography engine is pure, dependency-free TypeScript. Fraunces and Roboto Flex are bundled from Fontsource and served with the app; no API keys or external font requests are needed.
@@ -188,6 +190,36 @@ The studio is laid out like a printed type specimen book: a vermilion opening po
 - **Persistence.** Only the studio theme is saved between reloads. Typography settings reset on reload. The bundled Latin fonts fall back to system fonts for characters outside their subset.
 - **Day 1 scope.** Interactive variable-axis controls, layout switching and a baseline-grid overlay are planned for Day 2. The project has not yet been deployed.
 
+## Measured performance
+
+Measured on December 31, 2026 at 10:24 AM ET, running Node 24 on the development machine. These are local micro-benchmarks, not browser rendering measurements; results vary between runs. Full results, including every asset, are in [docs/benchmarks.md](docs/benchmarks.md).
+
+| Operation | Iterations per trial | ops/sec | ns/op |
+| --- | ---: | ---: | ---: |
+| scaleSize | 500,000 | 20,403,432 | 49.0 |
+| modularScale (8 steps) | 100,000 | 2,192,073 | 456.2 |
+| fluidType (derive and serialize) | 100,000 | 1,104,133 | 905.7 |
+| evaluateFluid (parsed numeric value) | 500,000 | 66,137,820 | 15.1 |
+| lineHeight (4 px baseline) | 200,000 | 14,107,317 | 70.9 |
+| estimateCPL | 500,000 | 53,395,631 | 18.7 |
+| buildTypography (default 8 steps) | 10,000 | 48,822 | 20482.7 |
+| exportCSS (prepared system) | 10,000 | 30,870 | 32393.8 |
+
+Across 3,872 endpoint checks covering all 121 combinations of named narrow and wide ratios:
+
+| Export | Maximum absolute endpoint error |
+| --- | ---: |
+| Full precision | 1.137 × 10⁻¹³ px |
+| Rounded to 5 decimal places | 0.000152 px |
+
+| Production output | Raw bytes | Gzip bytes |
+| --- | ---: | ---: |
+| JavaScript | 253,569 | 78,392 |
+| CSS | 20,082 | 5,036 |
+| Three WOFF2 font files | 243,872 | 243,940 |
+
+Gzip sizes use Node's gzip level 9. WOFF2 is already compressed, so its gzip size can be slightly larger than its original size.
+
 ## Quick start
 
 ```bash
@@ -200,7 +232,7 @@ npm run bench
 npm run bench -- --write   # also save docs/benchmarks.md
 ```
 
-The test suite currently contains **186 tests**. GitHub Actions runs type checking, tests and the production build on pushes to `main` and on pull requests.
+The test suite currently contains **215 tests**. GitHub Actions runs type checking, tests and the production build on pushes to `main` and on pull requests.
 
 ## Project layout
 
@@ -215,6 +247,7 @@ src/engine/export.ts      CSS custom properties and utilities
 src/components/           studio controls and export panel
 src/styles/               self-hosted fonts, theme tokens and studio layout
 tests/                    Vitest engine tests
+docs/benchmarks.md        recorded benchmark and production bundle measurements
 scripts/bench.ts          throughput, endpoint-error and bundle measurements
 ```
 
