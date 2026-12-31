@@ -5,7 +5,7 @@ import { cpus } from "node:os";
 import { gzipSync } from "node:zlib";
 import {
   DEFAULT_CONFIG, RATIO_NAMES, buildTypography, estimateCPL, evaluateFluid,
-  evaluateFluidCSS, exportCSS, fluidType, lineHeight, modularScale, parseFluidCSS, scaleSize,
+  evaluateFluidCSS, exportCSS, fluidType, lineHeight, modularScale, parseCSSVariables, parseFluidCSS, scaleSize,
 } from "../src/engine";
 
 const lines: string[] = [];
@@ -65,8 +65,8 @@ let checks = 0;
 for (const minRatio of RATIO_NAMES) {
   for (const maxRatio of RATIO_NAMES) {
     const system = buildTypography({ minRatio, maxRatio });
-    const full = exportCSS(system);
-    const compact = exportCSS(system, { precision: 5 });
+    const full = parseCSSVariables(exportCSS(system));
+    const compact = parseCSSVariables(exportCSS(system, { precision: 5 }));
     for (const step of system.steps) {
       for (const [name, value] of [
         [`--type-size-${step.key}`, step.fontSize],
@@ -76,14 +76,8 @@ for (const minRatio of RATIO_NAMES) {
           [DEFAULT_CONFIG.minViewport, value.start],
           [DEFAULT_CONFIG.maxViewport, value.end],
         ] as const) {
-          const extract = (css: string): string => {
-            const start = css.indexOf(`  ${name}: `);
-            if (start < 0) throw new Error(`Missing token ${name}`);
-            return css.slice(start + name.length + 4, css.indexOf(";", start));
-          };
-          if (checks % 1000 === 0 && (full.length === 0 || compact.length === 0)) throw new Error("Empty export");
-          fullError = Math.max(fullError, Math.abs(evaluateFluidCSS(extract(full), viewport) - expected));
-          compactError = Math.max(compactError, Math.abs(evaluateFluidCSS(extract(compact), viewport) - expected));
+          fullError = Math.max(fullError, Math.abs(evaluateFluidCSS(full[name]!, viewport) - expected));
+          compactError = Math.max(compactError, Math.abs(evaluateFluidCSS(compact[name]!, viewport) - expected));
           checks++;
         }
       }
