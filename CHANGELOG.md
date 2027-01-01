@@ -17,7 +17,8 @@ All notable changes to type-foundry are documented here.
 ### Changed
 
 - Self-hosted normal fonts now use files containing the additional variable axes.
-- The test suite now contains 297 tests.
+- The test suite now contains 309 tests, including checks against the axes stored in the bundled font files.
+- Benchmarks now include variable-axis resolution, and CI uses updated GitHub Actions and cancels superseded pull request runs.
 
 ## [0.1.0] - 2026-12-31
 

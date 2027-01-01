@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { cpus } from "node:os";
 import { gzipSync } from "node:zlib";
 import {
-  DEFAULT_CONFIG, RATIO_NAMES, buildTypography, estimateCPL, evaluateFluid,
+  DEFAULT_CONFIG, RATIO_NAMES, VARIABLE_FONTS, buildTypography, defaultVariableSettings, resolveAxes, estimateCPL, evaluateFluid,
   evaluateFluidCSS, exportCSS, fluidType, lineHeight, modularScale, parseCSSVariables, parseFluidCSS, scaleSize,
 } from "../src/engine";
 
@@ -54,6 +54,10 @@ measure("lineHeight (4 px baseline)", 200_000, i => lineHeight(10 + (i % 100)).p
 measure("estimateCPL", 500_000, i => estimateCPL(320 + (i % 1200), 16));
 measure("buildTypography (default 8 steps)", 10_000, i => buildTypography({ maxRatio: RATIO_NAMES[i % RATIO_NAMES.length]! }).steps.length);
 measure("exportCSS (prepared system)", 10_000, i => exportCSS(systems[i % systems.length]!, { precision: 5 }).length);
+
+const variableSettings = defaultVariableSettings().heading;
+const variableFonts = [VARIABLE_FONTS.fraunces, VARIABLE_FONTS["roboto-flex"]];
+measure("resolveAxes (mapped optical size)", 100_000, i => resolveAxes(variableFonts[i % 2]!, 8 + (i % 180), variableSettings).fontVariationSettings.length);
 
 log();
 log("## CSS endpoint round-trip error");
