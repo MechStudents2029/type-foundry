@@ -2,6 +2,23 @@
 
 All notable changes to type-foundry are documented here.
 
+## [0.2.0] - 2027-01-01
+
+### Added
+
+- Variable-font controls for heading and body roles: weight, optical size, Roboto Flex width and slant, and Fraunces softness and wonky forms.
+- Pure TypeScript axis clamping, normalization, optical-size mapping and CSS generation, with mapped, browser and fixed optical-sizing modes.
+- Editorial article, poster and specimen layouts with shared content and animated transitions that respect reduced-motion preferences.
+- Four variable-font presets and an optical study comparing text, current and display cuts at the same size.
+- Toggleable baseline grid overlay derived from the Day 1 baseline engine, with optional locked leading and alignment reporting.
+- Keyboard shortcuts with a help dialog and an option to disable single-key shortcuts.
+- Optional axis settings in the CSS export, plus a separate axis CSS copy control.
+
+### Changed
+
+- Self-hosted normal fonts now use files containing the additional variable axes.
+- The test suite now contains 297 tests.
+
 ## [0.1.0] - 2026-12-31
 
 ### Added

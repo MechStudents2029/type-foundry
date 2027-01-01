@@ -4,7 +4,7 @@
 
 Interactive editorial typography and fluid modular scale specimen lab. Choose a scale, preview every step between narrow and wide screens, and copy plain CSS custom properties.
 
-**v0.1.0 · Day 1.** Vite + React + TypeScript (strict) + Vitest. The typography engine is pure, dependency-free TypeScript. Fraunces and Roboto Flex are bundled from Fontsource and served with the app; no API keys or external font requests are needed.
+**v0.2.0 · Day 2.** Vite + React + TypeScript (strict) + Vitest. The typography engine is pure, dependency-free TypeScript. Fraunces and Roboto Flex are bundled from Fontsource and served with the app; no API keys or external font requests are needed.
 
 ## Architecture
 
@@ -132,6 +132,100 @@ Average character width and tracking are expressed in em. The engine defaults to
 
 The exported `--type-measure` token uses the engine's half-em estimate. The CSS `ch` unit is the advance of the "0" glyph, so a width of `66ch` would not generally contain 66 average characters.
 
+## Variable fonts and optical sizing
+
+The composition studio has separate axis settings for headings and body text, four presets, and an optional setting that applies those axes to the original scale and reading preview. The axis ranges below were read from the OpenType `fvar` tables of the bundled Fontsource files:
+
+| Font | File | Axes (minimum / default / maximum) |
+| --- | --- | --- |
+| Fraunces normal | `fraunces-latin-full-normal.woff2` | `wght` 100 / 900 / 900; `opsz` 9 / 9 / 144; `SOFT` 0 / 0 / 100; `WONK` 0 / 1 / 1 |
+| Roboto Flex | `roboto-flex-latin-standard-normal.woff2` | `wght` 100 / 400 / 1000; `opsz` 8 / 14 / 144; `wdth` 25 / 100 / 151; `slnt` −10 / 0 / 0 |
+
+Both fonts are self-hosted and licensed under the SIL Open Font License 1.1. Fraunces italic remains the smaller Day 1 file, which contains weight and optical-size axes; the live composition uses normal roman text. Fraunces has no width or slant axis, so those controls are shown only for Roboto Flex. Its own softness and wonky-form axes are available instead.
+
+### Axis math
+
+For an axis with minimum `m` and maximum `M`, every requested value is clamped:
+
+```text
+clamp(x, m, M) = min(M, max(m, x))
+position       = (clamp(x, m, M) − m) / (M − m)
+value          = m + t × (M − m),     t ∈ [0, 1]
+```
+
+Sliders use this linear position. The OpenType specification instead normalizes around the font's default value `d`:
+
+```text
+normalized = −(d − x) / (d − m)    if x < d
+normalized = 0                    if x = d
+normalized = (x − d) / (M − d)     if x > d
+```
+
+The engine provides both conversions. Fonts may define an `avar` table that further remaps normalized values; the browser applies that mapping. CSS receives ordinary user-space values, rounded to three decimal places. Non-finite inputs throw an error. Fraunces `WONK` is treated as a discrete choice and rounded to 0 or 1.
+
+Settings belong to the heading or body role and retain the requested values when the font pairing changes. Each font clamps those values only when rendering, and unsupported axes are omitted. For example, a requested weight of 1000 renders as 900 in Fraunces and returns to 1000 when the role switches back to Roboto Flex.
+
+`wdth` is a percentage of the normal width. `slnt` follows OpenType's signed convention: negative values lean the tops of letters to the right. Roboto Flex therefore runs from −10° to 0°.
+
+### Mapping rendered size to opsz
+
+Small optical cuts have sturdier strokes and more open shapes. Large display cuts have finer details and stronger contrast. In **Mapped** mode, the composition reads each block's computed `font-size` after layout and maps it to the font's range:
+
+```text
+opsz = clamp(rendered font size in CSS px × optical emphasis, opsz minimum, opsz maximum)
+```
+
+At the default emphasis of 1, a 16 px body uses `opsz` 16, a 6 px sample uses 9 in Fraunces or 8 in Roboto Flex, and a 180 px poster title uses 144 in both. Optical emphasis ranges from 0.5× to 2× in the studio. The open-ended typography engine accepts any positive finite factor.
+
+| Mode | Generated CSS |
+| --- | --- |
+| Mapped | `font-optical-sizing: none` and an explicit `opsz` calculated by the engine |
+| Browser | `font-optical-sizing: auto`; `opsz` is omitted so the browser can choose |
+| Fixed | `font-optical-sizing: none` and the selected fixed `opsz` |
+
+The CSS specification expects browsers to choose an optical size close to the used font size, but also permits other signals. Browser mode can therefore differ slightly from mapped mode. Explicit `opsz` overrides browser optical sizing, which is why browser mode leaves that axis out.
+
+```ts
+import { VARIABLE_FONTS, axisDeclarations, defaultVariableSettings } from "./src/engine";
+
+const settings = defaultVariableSettings();
+axisDeclarations(VARIABLE_FONTS["roboto-flex"], 180, settings.heading);
+// font-optical-sizing: none;
+// font-variation-settings: "wght" 480, "opsz" 144, "wdth" 100, "slnt" 0;
+```
+
+### Layouts, baseline grid and motion
+
+The editorial article, poster and specimen layouts reuse the same content elements, text and typography system. Larger display sizes are derived from the Day 1 scale and capped to fit the composition canvas. When switching layouts, the studio records each element's previous position and animates from there to its new position using the Web Animations API. Titles and decorative glyphs also scale; paragraphs translate without distortion. An interrupted transition starts from the currently visible position.
+
+If the operating system requests reduced motion, layout changes are immediate and CSS transitions and animations are disabled. Changing that preference during a transition cancels the running layout animations.
+
+The baseline overlay starts at the top of the composition content and repeats every `config.baseline` pixels from Day 1. Stronger, labeled lines mark groups of baseline units. With **Lock composition leading to the baseline** enabled, line heights, padding and gaps use whole baseline units. The status line counts block edges within 0.75 px of a grid line, allowing for subpixel rendering.
+
+### Keyboard shortcuts
+
+| Key | Action |
+| --- | --- |
+| `1`, `2`, `3` | Editorial article, poster, specimen |
+| `L` / `Shift + L` | Next / previous layout |
+| `G` | Toggle the baseline grid |
+| `O` | Cycle optical sizing for the edited role |
+| `[` / `]` | Decrease / increase the edited role's weight by 25 |
+| `T` | Switch light and dark themes |
+| `C` | Go to the composition studio |
+| `?` | Open the shortcut help |
+
+Shortcuts are ignored while typing or using form controls, and modifier combinations used by the browser are left alone. The help dialog can disable single-key shortcuts.
+
+### Variable-font tradeoffs and limitations
+
+- **Font download size.** The files that expose width, slant and Fraunces' additional axes are larger than the Day 1 weight-and-optical-size files. Only Latin subsets are bundled. The less feature-rich files are replaced, so the browser does not download both versions of each normal font.
+- **Low-level CSS overrides.** `font-variation-settings` overrides high-level properties such as `font-weight` and `font-stretch`. The generated list is complete for each role, and children inherit the list, so nested text must specify its own variations if it needs different ones.
+- **Static axis exports.** The optional axis export records the heading and body settings at the current preview viewport. The size tokens themselves remain fluid. Choose Browser mode when optical sizing should continue adapting automatically across viewports, or export again after changing the size.
+- **Line boxes versus glyph baselines.** The overlay aligns line boxes and spacing. The actual alphabetic baseline of each line depends on the font's ascent, descent and chosen variations, so individual glyphs are not guaranteed to sit exactly on a grid line. Day 1's exported line-height tokens still interpolate between viewport endpoints.
+- **Line length estimates.** The reading panel's character measurement uses the default canvas font. Changing width or weight changes the actual characters per line.
+- **Font synthesis.** Composition text disables synthetic bold, italic and small caps, so unsupported slant is not imitated.
+- **Animation support.** Browsers without the Web Animations API switch layouts immediately. Narrow canvases stack each composition into a single column.
 ## Using the engine
 
 ```ts
@@ -171,7 +265,7 @@ Negative exported steps are named `--type-size-negative-1`, `--type-size-negativ
 
 The studio is laid out like a printed type specimen book: a vermilion opening poster, ruled sections, a specimen waterfall ordered from largest to smallest, an inspector with a response chart, an editorial reading passage, and a copyable export.
 
-- **Typography:** Fraunces for editorial display and Roboto Flex for controls and body text. The specimen can switch between three pairings. Both bundled font families include optical-size and weight axes. Only Latin subsets are loaded, including Fraunces italic. Monospace tabular figures identify measurements.
+- **Typography:** Fraunces for editorial display and Roboto Flex for controls and body text. The specimen can switch between three pairings. Both bundled font families include optical-size and weight axes; Roboto Flex also provides width and slant. Only Latin subsets are loaded, including Fraunces italic. Monospace tabular figures identify measurements.
 - **Surfaces:** warm paper, pale sheets and dark ink in the light theme; dark neutral green-black surfaces and warm off-white ink in the dark theme. See [src/styles/tokens.css](src/styles/tokens.css). The initial theme follows the operating system, and the toggle remembers the user's choice.
 - **Color:** vermilion marks emphasis, selected steps and the active chart. Hairline rules separate specimen rows; stronger rules begin major sections.
 - **Layout:** square-edged sheets, a sticky control desk on wide screens, and a single-column layout below 851 px.
@@ -188,11 +282,21 @@ The studio is laid out like a printed type specimen book: a vermilion opening po
 - **Global viewport units.** Exported type depends on viewport width. A narrow column on a wide screen still receives the wide-screen size. Container queries are not part of Day 1.
 - **Root size.** Conversions assume the configured root size. If a reader changes the browser's default font size, the rendered result changes with their rem units.
 - **Persistence.** Only the studio theme is saved between reloads. Typography settings reset on reload. The bundled Latin fonts fall back to system fonts for characters outside their subset.
-- **Day 1 scope.** Interactive variable-axis controls, layout switching and a baseline-grid overlay are planned for Day 2. The project has not yet been deployed.
+- **Deployment.** The project has not yet been deployed.
+
+### Day 2 production bundle
+
+Measured from the January 1, 2027 production build generated by `npm run build` (TypeScript check followed by Vite). The table below uses Node's gzip level 9.
+
+| Production output | Raw bytes | Gzip bytes |
+| --- | ---: | ---: |
+| JavaScript | 282,401 | 87,294 |
+| CSS | 34,588 | 7,733 |
+| Three WOFF2 font files | 475,864 | 476,056 |
 
 ## Measured performance
 
-Measured on December 31, 2026 at 10:24 AM ET, running Node 24 on the development machine. These are local micro-benchmarks, not browser rendering measurements; results vary between runs. Full results, including every asset, are in [docs/benchmarks.md](docs/benchmarks.md).
+The following Day 1 results were measured on December 31, 2026 at 10:24 AM ET, running Node 24 on the development machine. These are local micro-benchmarks, not browser rendering measurements; results vary between runs. Full results, including every asset, are in [docs/benchmarks.md](docs/benchmarks.md).
 
 | Operation | Iterations per trial | ops/sec | ns/op |
 | --- | ---: | ---: | ---: |
@@ -232,7 +336,7 @@ npm run bench
 npm run bench -- --write   # also save docs/benchmarks.md
 ```
 
-The test suite currently contains **215 tests**. GitHub Actions runs type checking, tests and the production build on pushes to `main` and on pull requests.
+The test suite currently contains **297 tests**. GitHub Actions runs type checking, tests and the production build on pushes to `main` and on pull requests.
 
 ## Project layout
 
@@ -244,7 +348,9 @@ src/engine/rhythm.ts      line heights, baseline snapping and vertical stacks
 src/engine/measure.ts     characters-per-line estimates and inverse widths
 src/engine/system.ts      combined responsive typography system
 src/engine/export.ts      CSS custom properties and utilities
-src/components/           studio controls and export panel
+src/engine/axes.ts        variable-font axes, optical sizing and axis CSS
+src/engine/composition.ts composition layouts, baseline overlay and shortcuts
+src/components/           studio controls, composition studio and export panel
 src/styles/               self-hosted fonts, theme tokens and studio layout
 tests/                    Vitest engine tests
 docs/benchmarks.md        recorded benchmark and production bundle measurements
@@ -254,9 +360,9 @@ scripts/bench.ts          throughput, endpoint-error and bundle measurements
 ## Roadmap
 
 - [x] **Day 1:** typography engine, fluid modular scales, live specimen studio, CSS export, tests and CI.
-- [ ] **Day 2:** variable-axis controls for optical size, weight and slant; interactive craft and motion; poster/editorial layout switcher; baseline grid overlay.
-- [ ] **Day 3:** expanded CSS export and further studio integration.
-- [ ] **Day 4:** final testing, CI and live Vercel demo.
+- [x] **Day 2:** variable-axis controls for optical size, weight, width and slant; animated poster/editorial layout switcher; baseline grid overlay and keyboard shortcuts.
+- [ ] **Day 3:** polish, accessibility, benchmarks and edge-case tests.
+- [ ] **Day 4:** showcase and live Vercel demo.
 
 ## License
 

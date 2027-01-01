@@ -1,7 +1,13 @@
 import { useMemo, useRef, useState } from "react";
-import { exportCSS, type FontPair, type TypographySystem } from "../engine";
+import { exportAxesCSS, exportCSS, FONT_PAIRS, type FontPair, type TypographySystem, type VariableSettings } from "../engine";
 
-export default function ExportPanel({ system, fonts }: { system: TypographySystem; fonts: FontPair }) {
+export default function ExportPanel({ system, fonts, variable, axisSizes }: {
+  system: TypographySystem;
+  fonts: FontPair;
+  variable?: VariableSettings;
+  axisSizes?: { heading: number; body: number };
+}) {
+  const [includeAxes, setIncludeAxes] = useState(false);
   const [prefix, setPrefix] = useState("type");
   const [selector, setSelector] = useState(":root");
   const [utilities, setUtilities] = useState(false);
@@ -13,11 +19,15 @@ export default function ExportPanel({ system, fonts }: { system: TypographySyste
 
   const result = useMemo(() => {
     try {
-      return { css: exportCSS(system, { prefix, selector, includeUtilities: utilities, includeFonts, fonts, ...(fullPrecision ? {} : { precision: 5 }) }), error: "" };
+      let css = exportCSS(system, { prefix, selector, includeUtilities: utilities, includeFonts, fonts, ...(fullPrecision ? {} : { precision: 5 }) });
+      if (includeAxes && variable && axisSizes) {
+        css += "\n" + exportAxesCSS(FONT_PAIRS[fonts], axisSizes, variable, { prefix, selector });
+      }
+      return { css, error: "" };
     } catch (error) {
       return { css: "", error: error instanceof Error ? error.message : "Unable to export CSS." };
     }
-  }, [system, prefix, selector, utilities, includeFonts, fonts, fullPrecision]);
+  }, [system, prefix, selector, utilities, includeFonts, fonts, fullPrecision, includeAxes, variable, axisSizes?.heading, axisSizes?.body]);
 
   async function copy() {
     try {
@@ -51,7 +61,7 @@ export default function ExportPanel({ system, fonts }: { system: TypographySyste
     <section className="export-section" id="export" aria-labelledby="export-title">
       <div className="section-title">
         <div>
-          <p className="eyebrow">03 / Take it to print</p>
+          <p className="eyebrow">04 / Take it to print</p>
           <h2 id="export-title">From specimen<br /><em>to stylesheet.</em></h2>
         </div>
         <p className="section-intro">Plain CSS custom properties. No runtime, no media-query ladders, and no dependencies on this studio.</p>
@@ -72,6 +82,7 @@ export default function ExportPanel({ system, fonts }: { system: TypographySyste
           </label>
           <label className="check"><input type="checkbox" checked={includeFonts} onChange={e => setIncludeFonts(e.target.checked)} /><span>Include font families</span></label>
           <label className="check"><input type="checkbox" checked={utilities} onChange={e => setUtilities(e.target.checked)} /><span>Include utility classes</span></label>
+          {variable && axisSizes && <label className="check"><input type="checkbox" checked={includeAxes} onChange={e => { setIncludeAxes(e.target.checked); setStatus(""); }} /><span>Include variable-font axes</span></label>}
           <label className="check"><input type="checkbox" checked={fullPrecision} onChange={e => setFullPrecision(e.target.checked)} /><span>Use full numeric precision</span></label>
 
           <div className="export-usage">

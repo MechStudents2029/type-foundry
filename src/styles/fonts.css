@@ -3,7 +3,7 @@
   font-style: normal;
   font-display: swap;
   font-weight: 100 900;
-  src: url("@fontsource-variable/fraunces/files/fraunces-latin-opsz-normal.woff2") format("woff2");
+  src: url("@fontsource-variable/fraunces/files/fraunces-latin-full-normal.woff2") format("woff2");
 }
 @font-face {
   font-family: "Fraunces Variable";
@@ -17,5 +17,6 @@
   font-style: normal;
   font-display: swap;
   font-weight: 100 1000;
-  src: url("@fontsource-variable/roboto-flex/files/roboto-flex-latin-opsz-normal.woff2") format("woff2");
+  font-stretch: 25% 151%;
+  src: url("@fontsource-variable/roboto-flex/files/roboto-flex-latin-standard-normal.woff2") format("woff2");
 }

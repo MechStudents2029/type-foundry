@@ -1,11 +1,13 @@
 import { useEffect, useMemo, useState, type CSSProperties } from "react";
 import Controls from "./components/Controls";
 import ExportPanel from "./components/ExportPanel";
+import CompositionStudio from "./components/CompositionStudio";
 import {
   DEFAULT_CONFIG, FONT_PAIRS, averageCharWidth, buildTypography, cssNumber,
   estimateCPL, evaluateFluid, isOnGrid, ratioLabel, rateMeasure, resolveRatio,
   resolveStep, round, verticalRhythm, zoomRatio,
-  type FontPair, type TypographyConfig,
+  defaultVariableSettings, resolveAxes, variableFontFor,
+  type VariableSettings, type FontPair, type TypographyConfig,
 } from "./engine";
 
 const DEFAULT_TEXT = "The shape of a sentence";
@@ -40,6 +42,8 @@ export default function App() {
   const [selected, setSelected] = useState(3);
   const [controlVersion, setControlVersion] = useState(0);
   const [charWidth, setCharWidth] = useState(0.5);
+  const [variable, setVariable] = useState<VariableSettings>(defaultVariableSettings);
+  const [applyToStudio, setApplyToStudio] = useState(true);
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
@@ -106,16 +110,27 @@ export default function App() {
     setSelected(3);
     setSample(DEFAULT_TEXT);
     setFonts("fraunces-roboto");
+    setVariable(defaultVariableSettings());
+    setApplyToStudio(true);
     setControlVersion(v => v + 1);
   }
 
   function typeStyle(step: typeof body, headingFont = false): CSSProperties {
     const r = resolveStep(system, step, activeViewport);
-    return {
+    const family = headingFont ? pair.heading : pair.body;
+    const style: CSSProperties = {
       fontSize: `${r.fontSize}px`,
       lineHeight: `${r.lineHeight}px`,
-      fontFamily: headingFont ? pair.heading : pair.body,
+      fontFamily: family,
     };
+    if (applyToStudio) {
+      const axes = resolveAxes(variableFontFor(family), r.fontSize, variable[headingFont ? "heading" : "body"]);
+      style.fontVariationSettings = axes.fontVariationSettings;
+      style.fontOpticalSizing = axes.fontOpticalSizing;
+      style.fontWeight = axes.values.wght;
+      style.fontSynthesis = "none";
+    }
+    return style;
   }
 
   const warnings = system.steps.filter(s => zoomRatio(s.fontSize) > 2.5);
@@ -155,6 +170,7 @@ export default function App() {
           </a>
           <nav aria-label="Studio sections">
             <a href="#studio">Specimen</a>
+            <a href="#composition">Composition</a>
             <a href="#reading">Reading</a>
             <a href="#export">Export CSS</a>
           </nav>
@@ -258,9 +274,9 @@ export default function App() {
                           </span>
                         </button>
                         <div className="step-sample" data-step={step.step} style={{
+                          fontWeight: step.step >= 2 ? 450 : 400,
                           ...typeStyle(step, step.step >= 2),
                           letterSpacing: step.step >= 2 ? "-0.025em" : "normal",
-                          fontWeight: step.step >= 2 ? 450 : 400,
                         }}>{sample.trim() ? sample : DEFAULT_TEXT}</div>
                       </li>
                     );
@@ -317,10 +333,15 @@ export default function App() {
           </div>
         </section>
 
+        <CompositionStudio key={`composition-${controlVersion}`} system={system} viewport={activeViewport}
+          fonts={fonts} setFonts={setFonts} sample={sample} settings={variable} setSettings={setVariable}
+          applyToStudio={applyToStudio} setApplyToStudio={setApplyToStudio}
+          toggleTheme={() => setTheme(t => t === "light" ? "dark" : "light")} />
+
         <section className="wrap" id="reading" aria-labelledby="reading-title">
           <div className="section-title">
             <div>
-              <p className="eyebrow">02 / In context</p>
+              <p className="eyebrow">03 / In context</p>
               <h2 id="reading-title">Words need <em>room.</em></h2>
             </div>
             <p className="section-intro">The same scale applied to a short editorial passage. The preview follows the viewport selected above.</p>
@@ -368,7 +389,8 @@ export default function App() {
         </section>
 
         <div className="wrap">
-          <ExportPanel system={system} fonts={fonts} />
+          <ExportPanel system={system} fonts={fonts} variable={variable}
+          axisSizes={{ heading: resolveStep(system, title, activeViewport).fontSize, body: bodyResolved.fontSize }} />
         </div>
       </main>
 
